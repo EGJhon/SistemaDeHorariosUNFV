@@ -36,6 +36,26 @@ class PeriodoAcademicoSerializer(serializers.ModelSerializer):
         model = Periodo_Academico
         fields = '__all__'
 
+    def validate_nombre(self, value):
+        nombre_limpio = value.strip()
+        if not nombre_limpio:
+            raise serializers.ValidationError("El nombre del periodo es obligatorio.")
+        qs = Periodo_Academico.objects.filter(nombre__iexact=nombre_limpio)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError(f"Ya existe un periodo académico con el nombre '{nombre_limpio}'.")
+        return nombre_limpio
+
+    def validate(self, data):
+        fecha_inicio = data.get('fecha_inicio', getattr(self.instance, 'fecha_inicio', None))
+        fecha_fin = data.get('fecha_fin', getattr(self.instance, 'fecha_fin', None))
+        if fecha_inicio and fecha_fin and fecha_fin <= fecha_inicio:
+            raise serializers.ValidationError({
+                "fecha_fin": "La fecha de fin debe ser posterior a la fecha de inicio."
+            })
+        return data
+
 
 class AsignaturaSerializer(serializers.ModelSerializer):
     class Meta:

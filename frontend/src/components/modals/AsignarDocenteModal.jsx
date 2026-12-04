@@ -54,7 +54,7 @@ export default function AsignarDocenteModal({ bloque, docentes = [], onClose, on
               <select className="select-input" value={docenteId} onChange={(e) => setDocenteId(e.target.value)} required>
                 {docentes.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.nombre} ({d.email})
+                    {d.nombre} — {d.horas_dictado ? `${d.horas_dictado} h.a. dictando` : '0 h.a.'} ({d.email})
                   </option>
                 ))}
               </select>

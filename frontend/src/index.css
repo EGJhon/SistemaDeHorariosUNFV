@@ -214,7 +214,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Form Elements */
-.select-input, .text-input {
+.select-input, .text-input, .form-control {
   background-color: var(--bg-card);
   color: var(--text-main);
   border: 1px solid var(--border-color);
@@ -225,7 +225,12 @@ h1, h2, h3, h4, h5, h6 {
   transition: border-color 0.2s ease;
 }
 
-.select-input:focus, .text-input:focus {
+.form-control {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.select-input:focus, .text-input:focus, .form-control:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 2px var(--primary-glow);
 }
@@ -272,6 +277,17 @@ h1, h2, h3, h4, h5, h6 {
 
 .btn-secondary:hover {
   background-color: var(--bg-card-hover);
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+}
+
+.btn-outline:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--primary-light);
 }
 
 .btn-disabled {

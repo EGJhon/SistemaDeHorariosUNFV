@@ -5,6 +5,7 @@ from .views import (
     SeleccionViewSet,
     BloqueHorarioViewSet,
     HorarioGeneralView,
+    ImportarHorariosCSVView,
     PeriodoAcademicoViewSet,
     AsignaturaViewSet,
     DocenteViewSet,
@@ -27,6 +28,7 @@ router.register(r'usuarios', UsuarioViewSet, basename='usuario')
 
 urlpatterns = [
     path('auth/login/', LoginView.as_view(), name='login'),
+    path('horario-general/importar-csv/', ImportarHorariosCSVView.as_view(), name='horario-general-importar-csv'),
     path('horario-general/', HorarioGeneralView.as_view(), name='horario-general'),
     path('', include(router.urls)),
 ]

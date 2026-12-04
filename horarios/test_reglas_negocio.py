@@ -29,6 +29,7 @@ from horarios.services import (
     obtener_historial_estudiante,
     obtener_estado_malla_estudiante,
     obtener_oferta_habilitada_estudiante,
+    importar_horarios_csv,
 )
 
 
@@ -352,3 +353,42 @@ def test_historial_malla_y_oferta_habilitada(setup_datos):
     assert item_avanzada_post["cumple_prerrequisitos"] is True
     assert item_avanzada_post["habilitado_para_matricula"] is True
     assert len(item_avanzada_post["prerrequisitos_cumplidos"]) == 1
+
+
+@pytest.mark.django_db
+def test_importar_horarios_csv_exito(setup_datos):
+    """Prueba la importación masiva de horarios vía CSV sin docentes asignados."""
+    d = setup_datos
+    csv_content = f"""codigo_asignatura,seccion,turno,vacantes,dia_semana,hora_inicio,hora_fin,aula
+{d['asig_base'].codigo},B,Tarde,35,MIERCOLES,14:00,15:40,A3-1
+{d['asig_otra'].codigo},A,Mañana,30,JUEVES,08:00,09:40,LAB-01
+"""
+    resultado = importar_horarios_csv(csv_content, periodo_id=d["periodo"].id, crear_aulas=True)
+    assert resultado["exito"] is True
+    assert resultado["total_filas_procesadas"] == 2
+    assert resultado["bloques_creados"] == 2
+    assert len(resultado["errores"]) == 0
+
+    # Verificar que los bloques se hayan creado sin docente asignado
+    bloques_nuevos = bloque_horario.objects.filter(id_grupo__id_periodo=d["periodo"], dia_semana__in=["MIERCOLES", "JUEVES"])
+    assert bloques_nuevos.count() == 2
+    for b in bloques_nuevos:
+        assert b.id_docente is None
+
+
+@pytest.mark.django_db
+def test_importar_horarios_csv_deteccion_errores(setup_datos):
+    """Prueba que la importación detecte asignaturas inexistentes y cruces de aula."""
+    d = setup_datos
+    # b1 en setup_datos usa aula1 (A3-1) el LUNES de 08:00 a 09:40
+    csv_con_errores = f"""codigo_asignatura,seccion,turno,vacantes,dia_semana,hora_inicio,hora_fin,aula
+INEXISTENTE-999,A,Mañana,30,LUNES,10:00,11:40,A3-1
+{d['asig_base'].codigo},C,Mañana,30,LUNES,08:00,09:40,A3-1
+"""
+    resultado = importar_horarios_csv(csv_con_errores, periodo_id=d["periodo"].id, crear_aulas=False, solo_validar=True)
+    assert resultado["exito"] is False
+    assert resultado["total_filas_procesadas"] == 2
+    assert len(resultado["errores"]) == 2
+    assert "no existe" in resultado["errores"][0]["error"]
+    assert "Cruce de aula" in resultado["errores"][1]["error"]
+

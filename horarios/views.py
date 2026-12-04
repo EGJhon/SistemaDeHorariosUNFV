@@ -50,6 +50,7 @@ from .services import (
     obtener_historial_estudiante,
     obtener_estado_malla_estudiante,
     obtener_oferta_habilitada_estudiante,
+    importar_horarios_csv,
 )
 
 
@@ -269,9 +270,60 @@ class HorarioGeneralView(APIView):
         return Response(horario_agrupado, status=status.HTTP_200_OK)
 
 
+class ImportarHorariosCSVView(APIView):
+    """
+    Endpoint para carga masiva de horarios desde archivo CSV o texto plano.
+    POST /api/horario-general/importar-csv/
+    Parámetros (FormData o JSON):
+    - periodo_id: int
+    - archivo: Archivo CSV subido
+    - contenido_csv: String con el CSV (alternativa al archivo)
+    - solo_validar: bool (default False)
+    """
+    @extend_schema(
+        summary="Importación masiva de horarios vía CSV",
+        description="Permite a los administradores subir un archivo CSV con horarios (sin docentes asignados) y crearlos masivamente en el periodo."
+    )
+    def post(self, request, *args, **kwargs):
+        periodo_id = request.data.get('periodo_id') or request.data.get('periodo')
+        if not periodo_id:
+            return Response({"error": "El campo 'periodo_id' es obligatorio."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            periodo_id = int(periodo_id)
+        except ValueError:
+            return Response({"error": "El 'periodo_id' debe ser un número entero válido."}, status=status.HTTP_400_BAD_REQUEST)
+
+        archivo = request.FILES.get('archivo')
+        contenido_csv = request.data.get('contenido_csv')
+
+        if not archivo and not contenido_csv:
+            return Response(
+                {"error": "Debe proporcionar un archivo CSV ('archivo') o texto CSV ('contenido_csv')."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        data_source = archivo if archivo else contenido_csv
+        solo_validar = str(request.data.get('solo_validar', 'false')).lower() in ('true', '1')
+        crear_aulas = str(request.data.get('crear_aulas', 'true')).lower() in ('true', '1')
+
+        resultado = importar_horarios_csv(
+            contenido_o_archivo=data_source,
+            periodo_id=periodo_id,
+            crear_aulas=crear_aulas,
+            solo_validar=solo_validar,
+        )
+
+        status_code = status.HTTP_200_OK if resultado["exito"] else (
+            status.HTTP_207_MULTI_STATUS if resultado.get("bloques_creados", 0) > 0 else status.HTTP_400_BAD_REQUEST
+        )
+        return Response(resultado, status=status_code)
+
+
+
 # Additional ViewSets for simple admin / lookup
-class PeriodoAcademicoViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Periodo_Academico.objects.all()
+class PeriodoAcademicoViewSet(viewsets.ModelViewSet):
+    queryset = Periodo_Academico.objects.all().order_by('-fecha_inicio', '-id')
     serializer_class = PeriodoAcademicoSerializer
 
 

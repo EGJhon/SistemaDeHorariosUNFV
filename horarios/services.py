@@ -1,3 +1,7 @@
+import csv
+import io
+import unicodedata
+import datetime
 from django.db import transaction, IntegrityError
 from rest_framework.exceptions import ValidationError
 from .models import (
@@ -595,3 +599,227 @@ def obtener_oferta_habilitada_estudiante(estudiante_id, periodo_id):
         })
 
     return oferta_evaluada
+
+
+def normalizar_texto_dia(dia_texto):
+    """Normaliza el nombre del día a mayúsculas sin tildes."""
+    if not dia_texto:
+        return ""
+    texto = unicodedata.normalize('NFKD', str(dia_texto)).encode('ASCII', 'ignore').decode('utf-8')
+    return texto.strip().upper()
+
+
+def importar_horarios_csv(contenido_o_archivo, periodo_id, crear_aulas=True, solo_validar=False):
+    """
+    Importa masivamente horarios desde un archivo o texto CSV en un periodo académico.
+    Columnas requeridas: codigo_asignatura, seccion, dia_semana, hora_inicio, hora_fin, aula
+    Columnas opcionales: turno, vacantes
+
+    Retorna un diccionario con resumen de filas procesadas, bloques y grupos creados, y lista de errores si los hubiera.
+    """
+    try:
+        periodo = Periodo_Academico.objects.get(pk=periodo_id)
+    except Periodo_Academico.DoesNotExist:
+        raise ValidationError({"periodo": "El periodo académico especificado no existe."})
+
+    # Leer contenido
+    if hasattr(contenido_o_archivo, 'read'):
+        raw_data = contenido_o_archivo.read()
+        if isinstance(raw_data, bytes):
+            texto = raw_data.decode('utf-8-sig', errors='replace')
+        else:
+            texto = str(raw_data)
+    else:
+        texto = str(contenido_o_archivo)
+
+    # Detectar delimitador (coma o punto y coma)
+    primeras_lineas = texto[:1024]
+    delimitador = ';' if primeras_lineas.count(';') > primeras_lineas.count(',') else ','
+
+    reader = csv.DictReader(io.StringIO(texto), delimiter=delimitador)
+    if not reader.fieldnames:
+        raise ValidationError({"archivo": "El archivo CSV está vacío o no tiene encabezados válidos."})
+
+    # Normalizar nombres de columnas a minúsculas y sin espacios
+    mapeo_columnas = {col: col.strip().lower() for col in reader.fieldnames if col}
+
+    filas_procesadas = 0
+    bloques_creados = 0
+    grupos_creados = 0
+    errores = []
+    bloques_a_crear = []
+
+    # Cache de asignaturas y aulas existentes
+    asigs_map = {a.codigo.upper(): a for a in asignatura.objects.all()}
+    aulas_map = {a.codigo.upper(): a for a in aula.objects.all()}
+
+    dias_validos = {'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'}
+
+    for idx, row_raw in enumerate(reader, start=2): # Fila 2 por el encabezado
+        row = {mapeo_columnas.get(k, k).strip().lower(): (v.strip() if v else '') for k, v in row_raw.items() if k}
+        if not any(row.values()):
+            continue # Fila vacía
+
+        filas_procesadas += 1
+
+        cod_asig = row.get('codigo_asignatura') or row.get('codigo') or row.get('asignatura_codigo')
+        seccion = row.get('seccion') or 'A'
+        turno = row.get('turno') or ''
+        vacantes_str = row.get('vacantes') or '30'
+        dia_semana_raw = row.get('dia_semana') or row.get('dia')
+        hora_ini_str = row.get('hora_inicio') or row.get('inicio')
+        hora_fin_str = row.get('hora_fin') or row.get('fin')
+        aula_cod = row.get('aula') or row.get('codigo_aula')
+
+        # 1. Validar Asignatura
+        if not cod_asig:
+            errores.append({"fila": idx, "error": "Falta el código de la asignatura."})
+            continue
+        asig_obj = asigs_map.get(cod_asig.upper())
+        if not asig_obj:
+            errores.append({"fila": idx, "error": f"La asignatura con código '{cod_asig}' no existe en la base de datos."})
+            continue
+
+        # 2. Validar Día de la semana
+        dia_norm = normalizar_texto_dia(dia_semana_raw)
+        if dia_norm not in dias_validos:
+            errores.append({"fila": idx, "error": f"Día de semana inválido '{dia_semana_raw}'. Debe ser LUNES, MARTES, MIERCOLES, JUEVES, VIERNES, SABADO o DOMINGO."})
+            continue
+
+        # 3. Validar Horas
+        try:
+            partes_ini = [int(p) for p in hora_ini_str.split(':')[:2]]
+            h_ini = datetime.time(partes_ini[0], partes_ini[1])
+        except Exception:
+            errores.append({"fila": idx, "error": f"Formato de hora de inicio inválido '{hora_ini_str}'. Use HH:MM."})
+            continue
+
+        try:
+            partes_fin = [int(p) for p in hora_fin_str.split(':')[:2]]
+            h_fin = datetime.time(partes_fin[0], partes_fin[1])
+        except Exception:
+            errores.append({"fila": idx, "error": f"Formato de hora de fin inválido '{hora_fin_str}'. Use HH:MM."})
+            continue
+
+        if h_fin <= h_ini:
+            errores.append({"fila": idx, "error": f"La hora de fin ({hora_fin_str}) debe ser posterior a la de inicio ({hora_ini_str})."})
+            continue
+
+        # 4. Validar Vacantes
+        try:
+            vacantes = int(vacantes_str)
+            if vacantes <= 0:
+                vacantes = 30
+        except ValueError:
+            vacantes = 30
+
+        # 5. Deducir turno si no fue proporcionado
+        if not turno:
+            if h_ini < datetime.time(13, 0):
+                turno = "Mañana"
+            elif h_ini < datetime.time(18, 0):
+                turno = "Tarde"
+            else:
+                turno = "Noche"
+
+        # 6. Validar / Crear Aula
+        if not aula_cod:
+            errores.append({"fila": idx, "error": "Falta el código del aula."})
+            continue
+
+        aula_key = aula_cod.upper()
+        aula_obj = aulas_map.get(aula_key)
+        if not aula_obj:
+            if crear_aulas:
+                tipo_aula = "Laboratorio" if "LAB" in aula_key else "Teoría"
+                aula_obj = aula.objects.create(codigo=aula_cod.strip(), tipo=tipo_aula)
+                aulas_map[aula_key] = aula_obj
+            else:
+                errores.append({"fila": idx, "error": f"El aula '{aula_cod}' no existe."})
+                continue
+
+        # 7. Validar cruce de aula en el periodo (BD y dentro del mismo CSV)
+        cruce_bd = bloque_horario.objects.filter(
+            id_aula=aula_obj,
+            dia_semana__iexact=dia_norm,
+            id_grupo__id_periodo=periodo,
+            hora_inicio__lt=h_fin,
+            hora_fin__gt=h_ini,
+        ).exists()
+        cruce_csv = any(
+            b["aula"].id == aula_obj.id
+            and b["dia"] == dia_norm
+            and b["h_ini"] < h_fin
+            and b["h_fin"] > h_ini
+            for b in bloques_a_crear
+        )
+        if cruce_bd or cruce_csv:
+            errores.append({
+                "fila": idx,
+                "error": f"Cruce de aula: El aula {aula_obj.codigo} ya está ocupada el {dia_norm} de {h_ini.strftime('%H:%M')} a {h_fin.strftime('%H:%M')}."
+            })
+            continue
+
+        bloques_a_crear.append({
+            "fila": idx,
+            "asig": asig_obj,
+            "seccion": seccion,
+            "turno": turno,
+            "vacantes": vacantes,
+            "dia": dia_norm,
+            "h_ini": h_ini,
+            "h_fin": h_fin,
+            "aula": aula_obj,
+        })
+
+    # Si sólo se quería validar o si hay errores y no se quiere guardar en caso de error
+    if solo_validar or (len(errores) > 0 and len(bloques_a_crear) == 0):
+        return {
+            "exito": len(errores) == 0,
+            "total_filas_procesadas": filas_procesadas,
+            "bloques_creados": 0,
+            "grupos_creados": 0,
+            "errores": errores,
+        }
+
+    # Guardar en base de datos con transacción atómica
+    with transaction.atomic():
+        grupos_cache = {}
+        for b_data in bloques_a_crear:
+            grp_key = (b_data["asig"].codigo, b_data["seccion"], periodo.id)
+            if grp_key in grupos_cache:
+                grp = grupos_cache[grp_key]
+            else:
+                grp, created = grupo.objects.get_or_create(
+                    codigo=b_data["asig"],
+                    seccion=b_data["seccion"],
+                    id_periodo=periodo,
+                    defaults={
+                        "turno": b_data["turno"],
+                        "vacantes": b_data["vacantes"],
+                        "cupos_ocupados": 0
+                    }
+                )
+                if created:
+                    grupos_creados += 1
+                grupos_cache[grp_key] = grp
+
+            # Crear bloque horario (sin docente asignado)
+            bloque_horario.objects.create(
+                id_grupo=grp,
+                dia_semana=b_data["dia"],
+                hora_inicio=b_data["h_ini"],
+                hora_fin=b_data["h_fin"],
+                id_aula=b_data["aula"],
+                id_docente=None
+            )
+            bloques_creados += 1
+
+    return {
+        "exito": len(errores) == 0,
+        "total_filas_procesadas": filas_procesadas,
+        "bloques_creados": bloques_creados,
+        "grupos_creados": grupos_creados,
+        "errores": errores,
+    }
+

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, PlusCircle, UserCheck, Calendar, Table, LayoutGrid } from 'lucide-react';
+import { BookOpen, PlusCircle, UserCheck, Calendar, Table, LayoutGrid, UploadCloud } from 'lucide-react';
 import { api } from '../api';
 import TimetableGrid from './timetable/TimetableGrid';
 import UnfvOfficialScheduleTable from './timetable/UnfvOfficialScheduleTable';
 import CrearBloqueModal from './modals/CrearBloqueModal';
 import AsignarDocenteModal from './modals/AsignarDocenteModal';
 import EditarBloqueModal from './modals/EditarBloqueModal';
+import ImportarHorariosModal from './modals/ImportarHorariosModal';
+import CrearPeriodoModal from './modals/CrearPeriodoModal';
 
 const ODD_CYCLES = ['TODOS', 'I', 'III', 'V', 'VII', 'IX'];
 const EVEN_CYCLES = ['TODOS', 'II', 'IV', 'VI', 'VIII', 'X'];
@@ -28,6 +30,8 @@ export default function HorarioGeneralView() {
   const [docentes, setDocentes] = useState([]);
 
   const [showCrearBloque, setShowCrearBloque] = useState(false);
+  const [showImportarHorarios, setShowImportarHorarios] = useState(false);
+  const [showCrearPeriodo, setShowCrearPeriodo] = useState(false);
   const [selectedBloqueToAssign, setSelectedBloqueToAssign] = useState(null);
   const [selectedBloqueToEdit, setSelectedBloqueToEdit] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -35,16 +39,17 @@ export default function HorarioGeneralView() {
   const selectedPeriodObj = periodos.find((p) => String(p.id) === String(selectedPeriodo));
   const isOddPeriod = selectedPeriodObj?.nombre?.includes('-1') || selectedPeriodObj?.nombre?.endsWith('1');
 
-  // Periodos con horarios registrados para la malla seleccionada
-  const periodosDisponibles = React.useMemo(() => {
-    if (!selectedMalla || grupos.length === 0) return periodos;
-    const ids = new Set(
+  // Periodos con horarios registrados para la malla seleccionada (para etiquetar los vacíos sin ocultarlos)
+  const periodosConHorarios = React.useMemo(() => {
+    if (!selectedMalla || grupos.length === 0) return new Set();
+    return new Set(
       grupos
         .filter((g) => String(g.asignatura_malla) === String(selectedMalla))
         .map((g) => String(g.id_periodo))
     );
-    return periodos.filter((p) => ids.has(String(p.id)));
-  }, [periodos, grupos, selectedMalla]);
+  }, [grupos, selectedMalla]);
+
+  const periodosDisponibles = periodos;
 
   // Ciclos disponibles según la malla seleccionada y la paridad del periodo
   const cyclesList = React.useMemo(() => {
@@ -89,7 +94,7 @@ export default function HorarioGeneralView() {
     }
   }, [selectedPeriodo, selectedCiclo, selectedMalla]);
 
-  const loadMetadata = async () => {
+  const loadMetadata = async (preferredPeriodoId = null) => {
     try {
       const [mRes, pRes, gRes, aRes, dRes] = await Promise.all([
         api.getMallas(),
@@ -99,9 +104,15 @@ export default function HorarioGeneralView() {
         api.getDocentes(),
       ]);
       setMallas(Array.isArray(mRes) ? mRes : []);
-      if (Array.isArray(mRes) && mRes.length > 0) setSelectedMalla(String(mRes[0]));
+      if (Array.isArray(mRes) && mRes.length > 0 && !selectedMalla) {
+        setSelectedMalla(String(mRes[0]));
+      }
       setPeriodos(pRes);
-      if (pRes.length > 0) setSelectedPeriodo(String(pRes[0].id));
+      if (preferredPeriodoId) {
+        setSelectedPeriodo(String(preferredPeriodoId));
+      } else if (pRes.length > 0 && !pRes.some((p) => String(p.id) === String(selectedPeriodo))) {
+        setSelectedPeriodo(String(pRes[0].id));
+      }
       setGrupos(gRes);
       setAulas(aRes);
       setDocentes(dRes);
@@ -181,10 +192,34 @@ export default function HorarioGeneralView() {
             </span>
           </div>
 
-          <button className="btn btn-primary" onClick={() => setShowCrearBloque(true)}>
-            <PlusCircle size={18} />
-            <span>Añadir Bloque General </span>
-          </button>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setShowCrearPeriodo(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              title="Crear un nuevo periodo académico (ej. 2027-1)"
+            >
+              <Calendar size={18} />
+              <span>Nuevo Periodo</span>
+            </button>
+            <button
+              className="btn btn-secondary"
+              onClick={() => setShowImportarHorarios(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              title="Cargar horarios masivamente desde un archivo CSV o Excel"
+            >
+              <UploadCloud size={18} />
+              <span>Importar Horarios (CSV / Excel)</span>
+            </button>
+            <button
+              className="btn btn-primary"
+              onClick={() => setShowCrearBloque(true)}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <PlusCircle size={18} />
+              <span>Añadir Bloque General</span>
+            </button>
+          </div>
         </div>
 
         {/* Filter & View Mode Controls */}
@@ -218,10 +253,10 @@ export default function HorarioGeneralView() {
               value={selectedPeriodo}
               onChange={(e) => setSelectedPeriodo(e.target.value)}
             >
-              {periodosDisponibles.length === 0 && <option value="">Sin periodos con horarios</option>}
+              {periodosDisponibles.length === 0 && <option value="">Sin periodos registrados</option>}
               {periodosDisponibles.map((p) => (
                 <option key={p.id} value={String(p.id)}>
-                  {p.nombre}
+                  {p.nombre}{periodosConHorarios.size > 0 && !periodosConHorarios.has(String(p.id)) ? ' (Sin horarios)' : ''}
                 </option>
               ))}
             </select>
@@ -332,6 +367,27 @@ export default function HorarioGeneralView() {
       )}
 
       {/* Modals */}
+      {showCrearPeriodo && (
+        <CrearPeriodoModal
+          onClose={() => setShowCrearPeriodo(false)}
+          onSuccess={async (nuevoPeriodo) => {
+            await loadMetadata(nuevoPeriodo?.id || null);
+          }}
+        />
+      )}
+
+      {showImportarHorarios && (
+        <ImportarHorariosModal
+          periodoId={selectedPeriodo}
+          periodos={periodos}
+          onClose={() => setShowImportarHorarios(false)}
+          onSuccess={() => {
+            loadMetadata();
+            loadHorarioGeneral();
+          }}
+        />
+      )}
+
       {showCrearBloque && (
         <CrearBloqueModal
           grupos={gruposFiltrados}

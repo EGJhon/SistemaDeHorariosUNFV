@@ -246,6 +246,7 @@ export default function DocenteDashboard() {
                     <th style={{ padding: '0.6rem 0.75rem' }}>Código / Asignatura</th>
                     <th style={{ padding: '0.6rem 0.75rem' }}>Sección / Turno</th>
                     <th style={{ padding: '0.6rem 0.75rem' }}>Día y Rango Horario</th>
+                    <th style={{ padding: '0.6rem 0.75rem', textAlign: 'center' }}>Horas Lectivas</th>
                     <th style={{ padding: '0.6rem 0.75rem' }}>Aula</th>
                   </tr>
                 </thead>
@@ -264,6 +265,12 @@ export default function DocenteDashboard() {
                       </td>
                       <td style={{ padding: '0.6rem 0.75rem', fontWeight: 600 }}>
                         {b.dia_semana}: {b.hora_inicio} - {b.hora_fin}
+                      </td>
+                      <td style={{ padding: '0.6rem 0.75rem', textAlign: 'center' }}>
+                        <span className="badge badge-info" style={{ fontWeight: 700 }}>
+                          {b.horasAcademicas} h.a.
+                        </span>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', marginTop: 2 }}>{b.minutos} min</div>
                       </td>
                       <td style={{ padding: '0.6rem 0.75rem', fontWeight: 700, color: 'var(--success)' }}>
                         Aula {b.aula}

@@ -1,4 +1,7 @@
+import os
+import csv
 import datetime
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 from horarios.models import (
@@ -9,7 +12,6 @@ from horarios.models import (
     aula,
     grupo,
     bloque_horario,
-    disponibilidad_aula,
     estudiante,
     seleccion,
     Prerequisitos,
@@ -17,122 +19,22 @@ from horarios.models import (
     SolicitudAmpliacion,
 )
 
-# Malla Curricular EPIS - UNFV (Ciclos I al X) usada por el seed principal
-ASIGNATURAS_EPIS = [
-    # CICLO I
-    {"codigo": "SI-101", "nombre": "Introducción a la Ing. de Sistemas", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "I"},
-    {"codigo": "MAT-101", "nombre": "Análisis Matemático I", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "I"},
-    {"codigo": "SI-102", "nombre": "Algoritmos y Programación", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "I"},
-    {"codigo": "COM-101", "nombre": "Comunicación y Lenguaje", "creditos": 3, "horas_teoria": 2, "horas_practica": 2, "ciclo": "I"},
-
-    # CICLO II
-    {"codigo": "SI-201", "nombre": "Programación Orientada a Objetos", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "II"},
-    {"codigo": "MAT-201", "nombre": "Análisis Matemático II", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "II"},
-    {"codigo": "MAT-202", "nombre": "Matemática Discreta", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "II"},
-    {"codigo": "SI-202", "nombre": "Teoría General de Sistemas", "creditos": 3, "horas_teoria": 2, "horas_practica": 2, "ciclo": "II"},
-
-    # CICLO III
-    {"codigo": "SI-301", "nombre": "Estructuras de Datos", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "III"},
-    {"codigo": "MAT-301", "nombre": "Estadística Aplicada", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "III"},
-    {"codigo": "SI-302", "nombre": "Arquitectura de Computadoras", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "III"},
-    {"codigo": "SI-303", "nombre": "Metodología de la Investigación", "creditos": 3, "horas_teoria": 2, "horas_practica": 2, "ciclo": "III"},
-
-    # CICLO IV
-    {"codigo": "SI-401", "nombre": "Base de Datos I", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "IV"},
-    {"codigo": "SI-402", "nombre": "Análisis y Diseño de Algoritmos", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "IV"},
-    {"codigo": "SI-403", "nombre": "Sistemas Operativos", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "IV"},
-    {"codigo": "SI-404", "nombre": "Modelado de Procesos de Negocio", "creditos": 3, "horas_teoria": 2, "horas_practica": 2, "ciclo": "IV"},
-
-    # CICLO V
-    {"codigo": "SI-501", "nombre": "Base de Datos II", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "V"},
-    {"codigo": "SI-502", "nombre": "Ingeniería de Software I", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "V"},
-    {"codigo": "SI-503", "nombre": "Redes y Conectividad", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "V"},
-    {"codigo": "SI-504", "nombre": "Dinámica de Sistemas", "creditos": 3, "horas_teoria": 2, "horas_practica": 2, "ciclo": "V"},
-
-    # CICLO VI
-    {"codigo": "SI-601", "nombre": "Ingeniería de Software II", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VI"},
-    {"codigo": "SI-602", "nombre": "Redes Avanzadas y Comunicaciones", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VI"},
-    {"codigo": "SI-603", "nombre": "Inteligencia Artificial", "creditos": 4, "horas_teoria": 2, "horas_practica": 4, "ciclo": "VI"},
-
-    # CICLO VII
-    {"codigo": "SI-701", "nombre": "Sistemas Distribuidos", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VII"},
-    {"codigo": "SI-702", "nombre": "Calidad y Pruebas de Software", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VII"},
-
-    # CICLO VIII
-    {"codigo": "SI-801", "nombre": "Gerencia de Proyectos TI", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VIII"},
-    {"codigo": "SI-802", "nombre": "Arquitectura Empresarial", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "VIII"},
-
-    # CICLO IX
-    {"codigo": "SI-901", "nombre": "Taller de Tesis I", "creditos": 5, "horas_teoria": 2, "horas_practica": 6, "ciclo": "IX"},
-    {"codigo": "SI-902", "nombre": "Seguridad de la Información", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "IX"},
-
-    # CICLO X
-    {"codigo": "SI-1001", "nombre": "Taller de Tesis II", "creditos": 5, "horas_teoria": 2, "horas_practica": 6, "ciclo": "X"},
-    {"codigo": "SI-1002", "nombre": "Gobernanza y Auditoría de TI", "creditos": 4, "horas_teoria": 3, "horas_practica": 2, "ciclo": "X"},
-]
-
-# Prerrequisitos de la malla EPIS base
-PREREQUISITOS_EPIS = [
-    # Ciclo II requiere Ciclo I
-    ("SI-201", "SI-102"),
-    ("MAT-201", "MAT-101"),
-    ("MAT-202", "MAT-101"),
-    ("SI-202", "SI-101"),
-
-    # Ciclo III requiere Ciclo II
-    ("SI-301", "SI-201"),
-    ("MAT-301", "MAT-201"),
-    ("SI-302", "MAT-202"),
-
-    # Ciclo IV requiere Ciclo III / II
-    ("SI-401", "SI-301"),
-    ("SI-402", "SI-301"),
-    ("SI-403", "SI-302"),
-    ("SI-404", "SI-202"),
-
-    # Ciclo V requiere Ciclo IV
-    ("SI-501", "SI-401"),
-    ("SI-502", "SI-402"),
-    ("SI-503", "SI-403"),
-    ("SI-504", "SI-404"),
-
-    # Ciclo VI requiere Ciclo V
-    ("SI-601", "SI-502"),
-    ("SI-602", "SI-503"),
-    ("SI-603", "SI-402"),
-
-    # Ciclo VII requiere Ciclo VI
-    ("SI-701", "SI-602"),
-    ("SI-702", "SI-601"),
-
-    # Ciclo VIII requiere Ciclo VII
-    ("SI-801", "SI-702"),
-    ("SI-802", "SI-701"),
-
-    # Ciclo IX requiere Ciclo VIII
-    ("SI-901", "SI-801"),
-    ("SI-902", "SI-701"),
-
-    # Ciclo X requiere Ciclo IX
-    ("SI-1001", "SI-901"),
-    ("SI-1002", "SI-902"),
-]
-
 
 class Command(BaseCommand):
-    help = 'Carga datos semilla completos: malla curricular con prerrequisitos, historial de notas, horarios y usuarios.'
+    help = 'Carga datos semilla oficiales EPIS Plan 2019: 70 asignaturas, prerrequisitos, aulas, horarios y estudiantes.'
 
     def handle(self, *args, **options):
-        self.stdout.write(self.style.WARNING("Iniciando reseteo y carga completa de malla, historial y horarios EPIS..."))
+        self.stdout.write(self.style.WARNING("Iniciando reseteo y carga completa de la Malla 2019 y Horarios EPIS..."))
 
-        # Limpieza previa
+        # 0. Limpieza previa total de datos dinámicos y asignaturas
         seleccion.objects.all().delete()
         bloque_horario.objects.all().delete()
         grupo.objects.all().delete()
         HistorialAcademico.objects.all().delete()
         Prerequisitos.objects.all().delete()
+        asignatura.objects.all().delete()
 
-        # 0. Usuario Administrador (Consejo de Facultad)
+        # 1. Usuario Administrador
         admin_user, _ = User.objects.get_or_create(
             username="admin",
             defaults={"email": "admin.epis@unfv.edu.pe", "first_name": "Consejo de", "last_name": "Facultad", "is_staff": True, "is_superuser": True}
@@ -141,7 +43,7 @@ class Command(BaseCommand):
         admin_user.save()
         PerfilUsuario.objects.get_or_create(user=admin_user, defaults={"rol": "ADMIN"})
 
-        # 1. Periodos Académicos (Históricos y Activos)
+        # 2. Periodos Académicos
         periodo_2024_1, _ = Periodo_Academico.objects.get_or_create(
             nombre="2024-1",
             defaults={"fecha_inicio": datetime.date(2024, 3, 15), "fecha_fin": datetime.date(2024, 7, 20)}
@@ -167,29 +69,18 @@ class Command(BaseCommand):
             defaults={"fecha_inicio": datetime.date(2026, 8, 15), "fecha_fin": datetime.date(2026, 12, 20)}
         )
 
-        # 2. Malla Curricular Completa EPIS - UNFV (Ciclos I al X)
-        asignaturas_data = ASIGNATURAS_EPIS
+        # 3. Aulas
+        aulas_codigos = [
+            ("A1-1", "Teoría"), ("A2-1", "Teoría"), ("A3-1", "Teoría"), ("A4-1", "Teoría"), ("A5-1", "Teoría"),
+            ("A6-1", "Teoría"), ("A7-1", "Teoría"), ("A8-1", "Teoría"), ("A9-1", "Teoría"), ("A10-1", "Teoría"),
+            ("LAB-101", "Laboratorio"), ("LAB-102", "Laboratorio"), ("LAB-103", "Laboratorio")
+        ]
+        aula_objs = {}
+        for cod, tipo in aulas_codigos:
+            a_obj, _ = aula.objects.get_or_create(codigo=cod, defaults={"tipo": tipo})
+            aula_objs[cod] = a_obj
 
-        asig_objs = {}
-        for a in asignaturas_data:
-            obj, _ = asignatura.objects.get_or_create(codigo=a["codigo"], defaults=a)
-            # Asegurar actualización de valores
-            for k, v in a.items():
-                setattr(obj, k, v)
-            obj.malla = "2021"
-            obj.save()
-            asig_objs[a["codigo"]] = obj
-
-        # 3. Prerrequisitos de la Malla Curricular
-        prereqs = PREREQUISITOS_EPIS
-        for cod, req in prereqs:
-            if cod in asig_objs and req in asig_objs:
-                Prerequisitos.objects.get_or_create(
-                    asignatura_codigo=asig_objs[cod],
-                    asignatura_requisito=asig_objs[req]
-                )
-
-        # 4. Docentes con Cuenta de Usuario
+        # 4. Docentes
         docentes_data = [
             {"username": "cmendoza", "nombre": "Ing. Carlos Mendoza", "email": "cmendoza@unfv.edu.pe"},
             {"username": "agutierrez", "nombre": "Dra. Ana Gutiérrez", "email": "agutierrez@unfv.edu.pe"},
@@ -204,114 +95,151 @@ class Command(BaseCommand):
             u.set_password("docente123")
             u.save()
             PerfilUsuario.objects.get_or_create(user=u, defaults={"rol": "DOCENTE"})
-
             doc_obj, _ = docente.objects.get_or_create(email=d["email"], defaults={"nombre": d["nombre"], "usuario": u})
             doc_obj.usuario = u
             doc_obj.save()
             doc_objs.append(doc_obj)
 
-        # 5. Aulas
-        aulas_data = [
-            {"codigo": "A3-1", "tipo": "Teoría"},
-            {"codigo": "A3-2", "tipo": "Teoría"},
-            {"codigo": "A3-3", "tipo": "Teoría"},
-            {"codigo": "LAB-101", "tipo": "Laboratorio"},
-            {"codigo": "LAB-102", "tipo": "Laboratorio"},
-            {"codigo": "LAB-103", "tipo": "Laboratorio"},
-        ]
-        aula_objs = {au["codigo"]: aula.objects.get_or_create(codigo=au["codigo"], defaults=au)[0] for au in aulas_data}
+        # 5. Cargar Malla Curricular 2019 (70 asignaturas)
+        malla_csv_path = os.path.join(settings.BASE_DIR, "malla_curricular_epis_2019.csv")
+        asig_objs = {}
+        prereqs_pending = []
 
-        # Helper para poblar grupos y bloques por periodo
-        def seed_period_schedule(target_period, is_odd=False):
-            seccion_configs = {
-                "A": {
-                    "turno": "Mañana",
-                    "aula_teoria": "A3-1", "aula_lab": "LAB-101",
-                    "doc_teoria": doc_objs[0], "doc_lab": doc_objs[1],
-                    "h1_ini": datetime.time(8, 0), "h1_fin": datetime.time(9, 40),
-                    "h2_ini": datetime.time(9, 40), "h2_fin": datetime.time(11, 20),
-                },
-                "B": {
-                    "turno": "Tarde",
-                    "aula_teoria": "A3-2", "aula_lab": "LAB-102",
-                    "doc_teoria": doc_objs[2], "doc_lab": doc_objs[3],
-                    "h1_ini": datetime.time(14, 0), "h1_fin": datetime.time(15, 40),
-                    "h2_ini": datetime.time(15, 40), "h2_fin": datetime.time(17, 20),
-                },
-                "C": {
-                    "turno": "Noche",
-                    "aula_teoria": "A3-3", "aula_lab": "LAB-103",
-                    "doc_teoria": doc_objs[4], "doc_lab": doc_objs[5],
-                    "h1_ini": datetime.time(18, 0), "h1_fin": datetime.time(19, 40),
-                    "h2_ini": datetime.time(19, 40), "h2_fin": datetime.time(21, 20),
-                },
-            }
+        if os.path.exists(malla_csv_path):
+            with open(malla_csv_path, mode="r", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                for row in reader:
+                    cod = row["codigo_asignatura"].strip()
+                    nom = row["asignatura"].strip()
+                    ciclo = row["ciclo"].strip()
+                    cred = int(row.get("creditos") or 3)
+                    bloques = int(row.get("bloques_semanales") or 1)
+                    ht = 2 if bloques == 1 else 3
+                    hp = max(1, cred - ht + 1)
+                    prereq = row.get("prerrequisito", "").strip()
 
-            odd_cycles = ["I", "III", "V", "VII", "IX"]
-            even_cycles = ["II", "IV", "VI", "VIII", "X"]
-            target_cycles = odd_cycles if is_odd else even_cycles
+                    obj, _ = asignatura.objects.get_or_create(
+                        codigo=cod,
+                        defaults={
+                            "nombre": nom,
+                            "ciclo": ciclo,
+                            "creditos": cred,
+                            "horas_teoria": ht,
+                            "horas_practica": hp,
+                            "malla": "2019"
+                        }
+                    )
+                    obj.nombre = nom
+                    obj.ciclo = ciclo
+                    obj.creditos = cred
+                    obj.horas_teoria = ht
+                    obj.horas_practica = hp
+                    obj.malla = "2019"
+                    obj.save()
+                    asig_objs[cod] = obj
 
-            ciclo_dias = {
-                "I": ("LUNES", "MARTES"), "III": ("MARTES", "MIERCOLES"), "V": ("MIERCOLES", "JUEVES"), "VII": ("JUEVES", "VIERNES"), "IX": ("VIERNES", "SABADO"),
-                "II": ("LUNES", "MARTES"), "IV": ("MARTES", "MIERCOLES"), "VI": ("MIERCOLES", "JUEVES"), "VIII": ("JUEVES", "VIERNES"), "X": ("VIERNES", "SABADO"),
-            }
+                    if prereq:
+                        for p in prereq.split(","):
+                            p_clean = p.strip()
+                            if p_clean:
+                                prereqs_pending.append((cod, p_clean))
+        else:
+            self.stdout.write(self.style.ERROR(f"No se encontró el archivo {malla_csv_path}"))
+            return
 
-            filtered_asigs = [a for a in asignaturas_data if a["ciclo"] in target_cycles]
-            cursos_por_ciclo = {}
-            for a in filtered_asigs:
-                c = a["ciclo"]
-                if c not in cursos_por_ciclo:
-                    cursos_por_ciclo[c] = []
-                cursos_por_ciclo[c].append(asig_objs[a["codigo"]])
+        self.stdout.write(self.style.SUCCESS(f"Se registraron {len(asig_objs)} asignaturas de la Malla 2019."))
 
-            for c_nombre, cursos_lista in cursos_por_ciclo.items():
-                dias = ciclo_dias.get(c_nombre, ("LUNES", "MARTES"))
+        # 6. Registrar Prerrequisitos
+        count_prereqs = 0
+        for cod, req in prereqs_pending:
+            if cod in asig_objs and req in asig_objs:
+                Prerequisitos.objects.get_or_create(
+                    asignatura_codigo=asig_objs[cod],
+                    asignatura_requisito=asig_objs[req]
+                )
+                count_prereqs += 1
+        self.stdout.write(self.style.SUCCESS(f"Se registraron {count_prereqs} reglas de prerrequisitos."))
 
-                for sec_letra in ["A", "B", "C"]:
-                    cfg = seccion_configs[sec_letra]
+        # 7. Helper para cargar horarios desde CSV
+        def cargar_horarios_desde_csv(csv_filename, target_period, asignar_docentes=False):
+            filepath = os.path.join(settings.BASE_DIR, csv_filename)
+            if not os.path.exists(filepath):
+                self.stdout.write(self.style.WARNING(f"Archivo de horarios no encontrado: {filepath}"))
+                return
 
-                    for c_idx, curso_obj in enumerate(cursos_lista):
-                        g_obj, _ = grupo.objects.get_or_create(
-                            codigo=curso_obj,
-                            seccion=sec_letra,
-                            id_periodo=target_period,
-                            defaults={
-                                "turno": cfg["turno"],
-                                "vacantes": 30,
-                                "cupos_ocupados": 0
-                            }
-                        )
-                        g_obj.cupos_ocupados = 0
-                        g_obj.save()
+            bloques_creados = 0
+            with open(filepath, mode="r", encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                for idx, row in enumerate(reader):
+                    cod_asig = row["codigo_asignatura"].strip()
+                    if cod_asig not in asig_objs:
+                        continue
 
-                        dia = dias[c_idx % len(dias)]
-                        h_ini = cfg["h1_ini"] if c_idx % 2 == 0 else cfg["h2_ini"]
-                        h_fin = cfg["h1_fin"] if c_idx % 2 == 0 else cfg["h2_fin"]
-                        aula_target = aula_objs[cfg["aula_lab"] if "LAB" in curso_obj.codigo or "Taller" in curso_obj.nombre else cfg["aula_teoria"]]
-                        docente_target = cfg["doc_lab"] if "LAB" in curso_obj.codigo or "Taller" in curso_obj.nombre else cfg["doc_teoria"]
+                    asig = asig_objs[cod_asig]
+                    sec = row.get("seccion", "A").strip()
+                    turno = row.get("turno", "Mañana").strip()
+                    vac = int(row.get("vacantes") or 30)
+                    dia = row.get("dia_semana", "LUNES").strip().upper()
+                    
+                    h_ini_str = row.get("hora_inicio", "08:00").strip()
+                    h_fin_str = row.get("hora_fin", "09:40").strip()
+                    h_ini = datetime.time(*[int(x) for x in h_ini_str.split(":")[:2]])
+                    h_fin = datetime.time(*[int(x) for x in h_fin_str.split(":")[:2]])
 
-                        assigned_docente = docente_target if (c_idx + (0 if sec_letra == 'A' else 1)) % 2 == 0 else None
+                    aula_cod = row.get("aula", "A1-1").strip()
+                    if aula_cod not in aula_objs:
+                        tipo_au = "Laboratorio" if "LAB" in aula_cod else "Teoría"
+                        aula_objs[aula_cod], _ = aula.objects.get_or_create(codigo=aula_cod, defaults={"tipo": tipo_au})
+                    aula_target = aula_objs[aula_cod]
 
-                        bloque_horario.objects.get_or_create(
-                            id_grupo=g_obj,
-                            dia_semana=dia,
-                            hora_inicio=h_ini,
-                            hora_fin=h_fin,
-                            defaults={
-                                "id_aula": aula_target,
-                                "id_docente": assigned_docente
-                            }
-                        )
+                    # Grupo
+                    grp, _ = grupo.objects.get_or_create(
+                        codigo=asig,
+                        seccion=sec,
+                        id_periodo=target_period,
+                        defaults={
+                            "turno": turno,
+                            "vacantes": vac,
+                            "cupos_ocupados": 0
+                        }
+                    )
 
-        # Poblar Horarios 2026-1 (Impar) y 2026-2 (Par)
-        seed_period_schedule(periodo_impar, is_odd=True)
-        seed_period_schedule(periodo_par, is_odd=False)
+                    # Asignación de docente (opcional para dar ejemplos al inicio)
+                    doc_asignado = None
+                    if asignar_docentes:
+                        # Asignar a algunos bloques para demostrar cálculo de horas dictando
+                        doc_asignado = doc_objs[idx % len(doc_objs)]
 
-        # 6. Estudiantes con Cuentas de Usuario vinculadas
+                    bloque_horario.objects.get_or_create(
+                        id_grupo=grp,
+                        dia_semana=dia,
+                        hora_inicio=h_ini,
+                        hora_fin=h_fin,
+                        defaults={
+                            "id_aula": aula_target,
+                            "id_docente": doc_asignado
+                        }
+                    )
+                    bloques_creados += 1
+
+            self.stdout.write(self.style.SUCCESS(f"Periodo {target_period.nombre}: {bloques_creados} bloques cargados."))
+
+        # Cargar Horarios 2026-1 (Impar) y 2026-2 (Par)
+        # Asignamos docentes en el impar y dejamos la mayoría sin docentes en el par para asignación interactiva
+        cargar_horarios_desde_csv("horarios_impar_2026_1.csv", periodo_impar, asignar_docentes=True)
+        cargar_horarios_desde_csv("horarios_par_2026_2.csv", periodo_par, asignar_docentes=False)
+
+        # Asignar al menos a 2 docentes en 2026-2 para que no esté vacío en el panel docente inicial
+        bloques_par_doc = bloque_horario.objects.filter(id_grupo__id_periodo=periodo_par)[:4]
+        for i, b in enumerate(bloques_par_doc):
+            b.id_docente = doc_objs[i % len(doc_objs)]
+            b.save()
+
+        # 8. Estudiantes de Malla 2019
         estudiantes_data = [
-            {"codigo": "2021001001", "nombres": "Juan Pérez Gómez", "ciclo": "IV", "malla": "2021"},
-            {"codigo": "2022002002", "nombres": "María López Torres", "ciclo": "II", "malla": "2021"},
-            {"codigo": "2023003003", "nombres": "Carlos Sánchez Vílchez", "ciclo": "VI", "malla": "2021"},
+            {"codigo": "2021001001", "nombres": "Juan Pérez Gómez", "ciclo": "IV", "malla": "2019"},
+            {"codigo": "2022002002", "nombres": "María López Torres", "ciclo": "II", "malla": "2019"},
+            {"codigo": "2023003003", "nombres": "Carlos Sánchez Vílchez", "ciclo": "VI", "malla": "2019"},
         ]
         est_dict = {}
         for ed in estudiantes_data:
@@ -330,57 +258,55 @@ class Command(BaseCommand):
             e_obj.save()
             est_dict[ed["codigo"]] = e_obj
 
-        # 7. Historial Académico de Notas (Cursos Aprobados en Ciclos Anteriores)
-        self.stdout.write(self.style.NOTICE("Generando historial de notas y cursos aprobados..."))
+        # 9. Historial Académico de Notas (Cursos Aprobados en Ciclos Anteriores con Malla 2019)
+        self.stdout.write(self.style.NOTICE("Generando historial de notas y cursos aprobados (Malla 2019)..."))
 
         # Estudiante 1: Juan Pérez Gómez (en Ciclo IV)
         # Ha aprobado Ciclo I (2024-1), Ciclo II (2024-2) y Ciclo III (2025-1)
         juan = est_dict["2021001001"]
         historial_juan = [
             # Ciclo I en 2024-1
-            ("SI-101", 16.0, periodo_2024_1),
-            ("MAT-101", 14.0, periodo_2024_1),
-            ("SI-102", 17.5, periodo_2024_1),
-            ("COM-101", 15.0, periodo_2024_1),
+            ("SI-101", 16.0, periodo_2024_1), ("SI-102", 15.0, periodo_2024_1), ("SI-103", 17.0, periodo_2024_1),
+            ("SI-104", 14.0, periodo_2024_1), ("SI-105", 16.5, periodo_2024_1), ("SI-106", 18.0, periodo_2024_1),
+            ("SI-107", 14.5, periodo_2024_1), ("SI-108", 16.0, periodo_2024_1),
 
             # Ciclo II en 2024-2
-            ("SI-201", 15.5, periodo_2024_2),
-            ("MAT-201", 13.0, periodo_2024_2),
-            ("MAT-202", 16.0, periodo_2024_2),
-            ("SI-202", 14.5, periodo_2024_2),
+            ("SI-201", 15.5, periodo_2024_2), ("SI-202", 16.0, periodo_2024_2), ("SI-203", 15.0, periodo_2024_2),
+            ("SI-204", 17.0, periodo_2024_2), ("SI-205", 14.0, periodo_2024_2), ("SI-206", 16.0, periodo_2024_2),
+            ("SI-207", 13.5, periodo_2024_2), ("SI-208", 16.5, periodo_2024_2),
 
             # Ciclo III en 2025-1
-            ("SI-301", 17.0, periodo_2025_1), # Desbloquea SI-401 y SI-402
-            ("MAT-301", 14.0, periodo_2025_1),
-            ("SI-302", 15.0, periodo_2025_1), # Desbloquea SI-403
-            ("SI-303", 16.5, periodo_2025_1),
+            ("SI-301", 16.0, periodo_2025_1), ("SI-302", 15.0, periodo_2025_1), ("SI-303", 14.0, periodo_2025_1),
+            ("SI-304", 16.0, periodo_2025_1), ("SI-305", 17.0, periodo_2025_1), ("SI-306", 15.0, periodo_2025_1),
+            ("SI-307", 14.5, periodo_2025_1), ("SI-308", 17.5, periodo_2025_1),
         ]
         for cod, nota, per in historial_juan:
-            HistorialAcademico.objects.create(
-                nota=nota,
-                estado="aprobado",
-                id_estudiante=juan,
-                id_asignatura=asig_objs[cod],
-                id_periodo=per
-            )
+            if cod in asig_objs:
+                HistorialAcademico.objects.create(
+                    nota=nota,
+                    estado="aprobado",
+                    id_estudiante=juan,
+                    id_asignatura=asig_objs[cod],
+                    id_periodo=per
+                )
 
         # Estudiante 2: María López Torres (en Ciclo II)
         # Ha aprobado Ciclo I (2025-1)
         maria = est_dict["2022002002"]
         historial_maria = [
-            ("SI-101", 18.0, periodo_2025_1),
-            ("MAT-101", 16.0, periodo_2025_1),
-            ("SI-102", 17.0, periodo_2025_1),
-            ("COM-101", 19.0, periodo_2025_1),
+            ("SI-101", 17.0, periodo_2025_1), ("SI-102", 18.0, periodo_2025_1), ("SI-103", 16.0, periodo_2025_1),
+            ("SI-104", 15.5, periodo_2025_1), ("SI-105", 17.0, periodo_2025_1), ("SI-106", 19.0, periodo_2025_1),
+            ("SI-107", 16.0, periodo_2025_1), ("SI-108", 18.5, periodo_2025_1),
         ]
         for cod, nota, per in historial_maria:
-            HistorialAcademico.objects.create(
-                nota=nota,
-                estado="aprobado",
-                id_estudiante=maria,
-                id_asignatura=asig_objs[cod],
-                id_periodo=per
-            )
+            if cod in asig_objs:
+                HistorialAcademico.objects.create(
+                    nota=nota,
+                    estado="aprobado",
+                    id_estudiante=maria,
+                    id_asignatura=asig_objs[cod],
+                    id_periodo=per
+                )
         # Ampliación de créditos para María (24 créditos)
         SolicitudAmpliacion.objects.get_or_create(
             id_estudiante=maria,
@@ -391,31 +317,17 @@ class Command(BaseCommand):
         # Estudiante 3: Carlos Sánchez Vílchez (en Ciclo VI)
         # Ha aprobado Ciclos I al V
         carlos = est_dict["2023003003"]
-        historial_carlos = [
-            # Ciclo I
-            ("SI-101", 15.0, periodo_2024_1), ("MAT-101", 14.0, periodo_2024_1), ("SI-102", 16.0, periodo_2024_1), ("COM-101", 14.0, periodo_2024_1),
-            # Ciclo II
-            ("SI-201", 16.0, periodo_2024_2), ("MAT-201", 15.0, periodo_2024_2), ("MAT-202", 15.0, periodo_2024_2), ("SI-202", 16.0, periodo_2024_2),
-            # Ciclo III
-            ("SI-301", 17.0, periodo_2025_1), ("MAT-301", 14.0, periodo_2025_1), ("SI-302", 16.0, periodo_2025_1), ("SI-303", 15.0, periodo_2025_1),
-            # Ciclo IV
-            ("SI-401", 16.0, periodo_2025_2), ("SI-402", 17.0, periodo_2025_2), ("SI-403", 15.0, periodo_2025_2), ("SI-404", 16.0, periodo_2025_2),
-            # Ciclo V
-            ("SI-501", 16.5, periodo_impar), ("SI-502", 17.0, periodo_impar), ("SI-503", 15.5, periodo_impar), ("SI-504", 16.0, periodo_impar),
-        ]
-        for cod, nota, per in historial_carlos:
-            HistorialAcademico.objects.create(
-                nota=nota,
-                estado="aprobado",
-                id_estudiante=carlos,
-                id_asignatura=asig_objs[cod],
-                id_periodo=per
-            )
+        ciclos_carlos = ["I", "II", "III", "IV", "V"]
+        for asig_k, asig_v in asig_objs.items():
+            if asig_v.ciclo in ciclos_carlos:
+                HistorialAcademico.objects.create(
+                    nota=16.0,
+                    estado="aprobado",
+                    id_estudiante=carlos,
+                    id_asignatura=asig_v,
+                    id_periodo=periodo_2025_2
+                )
 
         self.stdout.write(self.style.SUCCESS("=========================================================="))
-        self.stdout.write(self.style.SUCCESS("¡Malla Curricular EPIS, dependencias y récords de notas cargados exitosamente!"))
+        self.stdout.write(self.style.SUCCESS("¡Malla Curricular EPIS 2019 (70 cursos) y Horarios Reales cargados con éxito!"))
         self.stdout.write(self.style.SUCCESS("=========================================================="))
-
-        # 8. Cargar también la malla de prueba 2019 (selector de mallas)
-        from django.core.management import call_command
-        call_command('seed_malla_2019')

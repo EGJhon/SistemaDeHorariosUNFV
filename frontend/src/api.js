@@ -3,9 +3,13 @@ const API_BASE = '/api';
 export async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const headers = {
-    'Content-Type': 'application/json',
     ...options.headers,
   };
+
+  // Si el cuerpo no es FormData, fijar JSON por defecto
+  if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   const savedUser = localStorage.getItem('unfv_user');
   if (savedUser) {
@@ -40,6 +44,11 @@ export const api = {
     }),
 
   getPeriodos: () => request('/periodos/'),
+  crearPeriodo: (data) =>
+    request('/periodos/', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   getMallas: () => request('/asignaturas/mallas/'),
   getAsignaturas: (malla = '') =>
     request(`/asignaturas/${malla ? `?malla=${encodeURIComponent(malla)}` : ''}`),
@@ -114,4 +123,17 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+
+  importarHorariosCSV: (data) => {
+    let body;
+    if (data instanceof FormData) {
+      body = data;
+    } else {
+      body = JSON.stringify(data);
+    }
+    return request('/horario-general/importar-csv/', {
+      method: 'POST',
+      body,
+    });
+  },
 };

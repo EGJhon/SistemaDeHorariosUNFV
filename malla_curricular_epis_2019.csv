@@ -1,0 +1,71 @@
+codigo_asignatura,asignatura,ciclo,periodo,tipo,creditos,horas_presenciales_semestre,bloques_semanales,prerrequisito
+SI-101,Inglés I,I,Periodo 1 (impar),General,1,32,1,
+SI-102,Lenguaje y comunicación,I,Periodo 1 (impar),General,3,32,1,
+SI-103,Filosofía y ética,I,Periodo 1 (impar),General,3,32,1,
+SI-104,Fundamentos de cálculo,I,Periodo 1 (impar),General,3,32,1,
+SI-105,Metodología del trabajo universitario,I,Periodo 1 (impar),General,2,16,1,
+SI-106,Actividades culturales y deportivas,I,Periodo 1 (impar),General,1,32,1,
+SI-107,Matemática,I,Periodo 1 (impar),Específico,5,80,3,
+SI-108,Introducción a la ingeniería de sistemas,I,Periodo 1 (impar),Específico,4,48,2,
+SI-201,Inglés II,II,Periodo 2 (par),General,1,32,1,SI-101
+SI-202,Liderazgo y desarrollo personal,II,Periodo 2 (par),General,3,32,1,SI-102
+SI-203,Medio ambiente y desarrollo sostenible,II,Periodo 2 (par),General,3,32,1,
+SI-204,Tecnologías de la información y comunicación,II,Periodo 2 (par),General,2,16,1,SI-108
+SI-205,Sociología,II,Periodo 2 (par),General,2,16,1,SI-103
+SI-206,Teoría de sistemas,II,Periodo 2 (par),Específico,3,32,1,SI-108
+SI-207,Cálculo diferencial e integral,II,Periodo 2 (par),Específico,5,80,3,SI-107
+SI-208,Fundamentos de programación I,II,Periodo 2 (par),Específico,3,32,1,
+SI-301,Inglés III,III,Periodo 1 (impar),General,1,32,1,SI-201
+SI-302,Psicología organizacional,III,Periodo 1 (impar),General,2,16,1,SI-202
+SI-303,Estadística,III,Periodo 1 (impar),General,3,32,1,SI-104
+SI-304,Geopolítica y realidad nacional,III,Periodo 1 (impar),General,3,32,1,SI-203
+SI-305,Metodología de la investigación científica,III,Periodo 1 (impar),General,3,32,1,SI-105
+SI-306,Física,III,Periodo 1 (impar),Específico,3,32,1,SI-207
+SI-307,Ecuaciones diferenciales,III,Periodo 1 (impar),Específico,4,48,2,SI-207
+SI-308,Fundamentos de programación II,III,Periodo 1 (impar),Específico,3,32,1,SI-208
+SI-401,Programación aplicada I,IV,Periodo 2 (par),Específico,4,48,2,SI-308
+SI-402,Gestión contable,IV,Periodo 2 (par),Específico,3,32,1,
+SI-403,Estadística II,IV,Periodo 2 (par),Específico,3,32,1,SI-303
+SI-404,Investigación operativa,IV,Periodo 2 (par),Específico,4,48,2,SI-303
+SI-405,Electromagnetismo y electrónica básica,IV,Periodo 2 (par),Específico,4,48,2,SI-306
+SI-406,Matemáticas discretas,IV,Periodo 2 (par),Específico,4,48,2,SI-307
+SI-501,Programación aplicada II,V,Periodo 1 (impar),Específico,3,32,1,SI-401
+SI-502,Ingeniería de costos y presupuestos,V,Periodo 1 (impar),Específico,3,32,1,SI-402
+SI-503,Fundamento de bases de datos,V,Periodo 1 (impar),Específico,3,32,1,
+SI-504,Ingeniería de procesos de negocios,V,Periodo 1 (impar),Específico,3,32,1,SI-404
+SI-505,Sistemas digitales y arquitectura de computadoras,V,Periodo 1 (impar),Específico,3,32,1,SI-405
+SI-506,Sistemas operativos,V,Periodo 1 (impar),Específico,3,32,1,SI-406
+SI-507,Dinámica de sistemas,V,Periodo 1 (impar),Específico,2,16,1,SI-406
+SI-508,Electivo 1 (Certificación progresiva CP5),V,Periodo 1 (impar),Electivo,2,16,1,SI-401
+SI-601,Programación aplicada III,VI,Periodo 2 (par),Específico,3,32,1,SI-501
+SI-602,Administración financiera,VI,Periodo 2 (par),Específico,3,32,1,SI-502
+SI-603,Diseño de bases de datos,VI,Periodo 2 (par),Específico,4,48,2,SI-503
+SI-604,Ingeniería de requerimientos,VI,Periodo 2 (par),Específico,3,32,1,SI-504
+SI-605,Fundamentos de redes y conectividad,VI,Periodo 2 (par),Específico,4,48,2,SI-505
+SI-606,Arquitectura de software,VI,Periodo 2 (par),Específico,3,32,1,SI-504
+SI-607,Electivo 2 (Certificación progresiva CP6),VI,Periodo 2 (par),Electivo,2,16,1,SI-508
+SI-701,Ingeniería de software,VII,Periodo 1 (impar),Específico,3,32,1,SI-604
+SI-702,Investigación aplicada,VII,Periodo 1 (impar),Específico,3,32,1,SI-305
+SI-703,Administración y gestión de bases de datos,VII,Periodo 1 (impar),Específico,3,32,1,SI-603
+SI-704,Planeamiento de recursos empresariales,VII,Periodo 1 (impar),Específico,3,32,1,SI-604
+SI-705,Arquitectura y conectividad de redes,VII,Periodo 1 (impar),Específico,3,32,1,SI-605
+SI-706,Ingeniería del conocimiento,VII,Periodo 1 (impar),Específico,2,16,1,SI-606
+SI-707,Simulación de sistemas,VII,Periodo 1 (impar),Específico,3,32,1,SI-507
+SI-708,Electivo 3 (Certificación progresiva CP7),VII,Periodo 1 (impar),Electivo,2,16,1,SI-607
+SI-801,Taller de tesis I,VIII,Periodo 2 (par),Específico,3,32,1,SI-702
+SI-802,Taller de integración de sistemas,VIII,Periodo 2 (par),Específico,3,32,1,SI-701
+SI-803,Tópicos especiales de Internet de las cosas,VIII,Periodo 2 (par),Específico,4,48,2,SI-703
+SI-804,Inteligencia de negocios,VIII,Periodo 2 (par),Específico,3,32,1,SI-704
+SI-805,Seguridad en redes y sistemas de información,VIII,Periodo 2 (par),Específico,3,32,1,SI-705
+SI-806,Inteligencia artificial,VIII,Periodo 2 (par),Específico,3,32,1,SI-706
+SI-901,Taller de tesis II,IX,Periodo 1 (impar),Específico,3,32,1,SI-801
+SI-902,Evaluación de proyectos de TI,IX,Periodo 1 (impar),De Especialidad,3,32,1,SI-802
+SI-903,Tópicos especiales de Bigdata,IX,Periodo 1 (impar),De Especialidad,3,32,1,SI-803
+SI-904,Arquitectura empresarial,IX,Periodo 1 (impar),De Especialidad,2,16,1,SI-804
+SI-905,Ciberseguridad,IX,Periodo 1 (impar),De Especialidad,3,32,1,SI-805
+SI-906,Prácticas pre-profesionales I,IX,Periodo 1 (impar),De Especialidad,4,48,2,
+SI-1001,Auditoría de sistemas de información,X,Periodo 2 (par),De Especialidad,3,32,1,SI-905
+SI-1002,Gerencia de proyectos de TI,X,Periodo 2 (par),De Especialidad,4,48,2,SI-902
+SI-1003,Fundamentos de Business Analytics,X,Periodo 2 (par),De Especialidad,3,32,1,SI-803
+SI-1004,Tecnologías emergentes e innovación tecnológica,X,Periodo 2 (par),De Especialidad,3,32,1,SI-806
+SI-1005,Prácticas pre-profesionales II,X,Periodo 2 (par),De Especialidad,4,48,2,SI-906
